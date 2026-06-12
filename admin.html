@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html><head><title>Admin Fernandez</title><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet"><style>body{font-family:Inter;background:#0a0a0a;color:#fff;padding:20px;}button,select{padding:10px 20px;margin:5px;background:#d4af37;border:none;border-radius:30px;font-weight:bold;cursor:pointer;}</style>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+<script>
+const firebaseConfig = { /* ВСТАВИТЬ ТЕ ЖЕ КЛЮЧИ */ };
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+let isAdmin = false;
+function checkAdmin(){ let p=prompt("Админ пароль:"); if(p==="Fernandez2026") isAdmin=true; else alert("Доступ закрыт"); }
+checkAdmin();
+async function loadApps(){ if(!isAdmin)return; let snap=await db.ref('applications').once('value'); let html='<h3>Заявки</h3>'; snap.forEach(user=>{ user.forEach(app=>{ html+=`<div style="background:#1e1e2e;margin:10px;padding:15px;"><b>${app.val().nick}</b> (${app.val().age})<br>${app.val().bio}<br><button onclick="approve('${user.key}')">Одобрить</button></div>`; }); }); document.getElementById('out').innerHTML=html; }
+async function listUsers(){ if(!isAdmin)return; let snap=await db.ref('users').once('value'); let html='<h3>Пользователи</h3>'; snap.forEach(u=>{ html+=`<div><b>${u.val().name}</b> | Баланс: ${u.val().balance}₽ | Машины: ${u.val().cars}<br><button onclick="editUser('${u.key}')">Выдать рубли/машину</button></div>`; }); document.getElementById('out').innerHTML=html; }
+async function editUser(uid){ let rub=prompt('Сколько GTA рублей выдать?'); let car=prompt('Добавить машину? (напишите название)'); if(rub) await db.ref(`users/${uid}/balance`).transaction(b=>(b||0)+Number(rub)); if(car) await db.ref(`users/${uid}/cars`).transaction(c=>(c||0)+1); alert('Готово'); }
+async function addGiveaway(){ let txt=prompt('Текст раздачи (машина + рубли)'); if(txt) await db.ref('giveaway/active').set({text:txt,date:Date.now()}); }
+window.onload=()=>{ document.body.innerHTML=`<h1>🔧 Админ панель Fernandez</h1><button onclick="loadApps()">Заявки</button><button onclick="listUsers()">Пользователи</button><button onclick="addGiveaway()">Добавить раздачу</button><button onclick="location.href='index.html'">На сайт</button><div id="out"></div>`; };
+</script></head><body></body></html>

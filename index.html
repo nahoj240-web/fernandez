@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fernandez Family — GTA 5 RP | Семейный сайт</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #0a0a0a; color: #e0e0e0; }
+        .gradient-text { background: linear-gradient(135deg, #d4af37, #f5e56b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+        .glass-card { background: rgba(20, 20, 30, 0.7); backdrop-filter: blur(12px); border-radius: 24px; border: 1px solid rgba(212, 175, 55, 0.3); padding: 25px; transition: 0.3s; }
+        .btn-gold { background: linear-gradient(45deg, #d4af37, #f5e56b); color: #0a0a0a; border: none; padding: 12px 28px; font-weight: 700; border-radius: 40px; cursor: pointer; transition: 0.2s; }
+        .btn-gold:hover { transform: scale(1.02); box-shadow: 0 0 15px rgba(212,175,55,0.5); }
+        .section-title { font-size: 2.5rem; font-weight: 700; text-align: center; margin: 50px 0 30px; }
+        .section-title:after { content: ''; width: 80px; height: 4px; background: #d4af37; display: block; margin: 20px auto 0; border-radius: 2px; }
+        .hero { height: 80vh; background: linear-gradient(135deg, rgba(0,0,0,0.9), rgba(0,0,0,0.6)), url('https://images.unsplash.com/photo-1542751371-adc38448a05e?w=1600') center/cover; display: flex; align-items: center; justify-content: center; text-align: center; }
+        input, textarea, select { width: 100%; padding: 12px; margin: 10px 0; background: #1e1e2a; border: 1px solid #333; border-radius: 12px; color: white; }
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000000cc; backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .modal-content { background: #1a1a2a; border-radius: 30px; padding: 30px; max-width: 400px; width: 90%; border-top: 3px solid #d4af37; }
+        .user-badge { position: fixed; top: 20px; right: 20px; background: #000000aa; backdrop-filter: blur(8px); padding: 10px 18px; border-radius: 40px; font-size: 14px; z-index: 100; border-left: 2px solid #d4af37; cursor: pointer; }
+        .rule-item { border-left: 3px solid #d4af37; padding: 10px 15px; margin: 8px 0; background: rgba(0,0,0,0.3); border-radius: 12px; display: flex; justify-content: space-between; flex-wrap: wrap; }
+        footer { background: #050505; padding: 30px; text-align: center; margin-top: 60px; }
+        @media (max-width: 700px) { .hero { height: 60vh; } .section-title { font-size: 1.8rem; } }
+    </style>
+</head>
+<body>
+
+<!-- Блок авторизации (модальное окно) -->
+<div id="authModal" class="modal">
+    <div class="modal-content">
+        <h2 style="text-align:center;"><i class="fas fa-lock"></i> Вход в семью</h2>
+        <div id="authTabs" style="display: flex; gap: 10px; margin: 20px 0;">
+            <button class="btn-gold" style="flex:1" onclick="showAuthForm('login')">Вход</button>
+            <button class="btn-gold" style="flex:1; background:#333;" onclick="showAuthForm('register')">Регистрация</button>
+        </div>
+        <div id="loginForm">
+            <input type="email" id="loginEmail" placeholder="Email" autocomplete="email">
+            <input type="password" id="loginPassword" placeholder="Пароль">
+            <button class="btn-gold" style="width:100%" onclick="login()">Войти</button>
+        </div>
+        <div id="registerForm" style="display:none;">
+            <input type="text" id="regName" placeholder="Игровой ник">
+            <input type="email" id="regEmail" placeholder="Email">
+            <input type="password" id="regPassword" placeholder="Пароль (мин 6 символов)">
+            <button class="btn-gold" style="width:100%" onclick="register()">Зарегистрироваться</button>
+        </div>
+        <div id="authMessage" style="margin-top:15px; text-align:center; font-size:14px;"></div>
+        <div style="text-align:center; margin-top:20px;">
+            <a href="https://discord.gg/6Zw7EX4rqA" target="_blank"><i class="fab fa-discord"></i> Наш Discord</a>
+        </div>
+    </div>
+</div>
+
+<!-- 2FA модальное окно -->
+<div id="twofaModal" class="modal" style="display:none;">
+    <div class="modal-content">
+        <h3><i class="fas fa-shield-alt"></i> Двухфакторная аутентификация</h3>
+        <p>Код отправлен на вашу почту</p>
+        <input type="text" id="twofaCode" placeholder="6-значный код">
+        <button class="btn-gold" style="width:100%" onclick="verify2FA()">Подтвердить</button>
+        <div id="twofaMessage" style="margin-top:10px;"></div>
+    </div>
+</div>
+
+<!-- Личный кабинет (изначально скрыт) -->
+<div id="cabinetPanel" style="display:none; position: fixed; top: 20px; right: 20px; z-index: 200;">
+    <div class="glass-card" style="padding: 15px 25px; text-align:center;">
+        <i class="fas fa-user-shield"></i> <span id="userNameDisplay"></span><br>
+        <small><i class="fas fa-coins"></i> Баланс: <span id="userBalance">0</span> ₽</small><br>
+        <small><i class="fas fa-car"></i> Мишины: <span id="userCars">0</span></small><br>
+        <button class="btn-gold" style="margin-top:8px; padding:6px 15px; font-size:13px;" onclick="logout()">Выйти</button>
+    </div>
+</div>
+
+<!-- Блок "приветствие" если залогинены -->
+<div id="welcomeBanner" style="display:none; text-align:center; background: #1a1a2a; padding: 15px; margin-top: 20px; border-radius: 30px;">
+    <i class="fas fa-hand-peace"></i> Добро пожаловать в семью Fernandez, <strong id="welcomeName"></strong>!
+    <a href="#anketa" style="margin-left: 15px;"><i class="fas fa-clipboard-list"></i> Анкета</a>
+    <a href="#giveaway" style="margin-left: 15px;"><i class="fas fa-gift"></i> Раздачи</a>
+</div>
+
+<!-- ГЛАВНЫЙ ХЕРО -->
+<div class="hero">
+    <div class="hero-content" data-aos="fade-up">
+        <i class="fas fa-crown" style="font-size: 4rem; color: #d4af37;"></i>
+        <h1>FERNANDEZ <span class="gradient-text">FAMILY</span></h1>
+        <p>GTA 5 RP — Власть, деньги, уважение.</p>
+        <a href="#rules" class="btn-gold">Правила</a>
+        <a href="#discord" class="btn-gold" style="background:#2c2c2c; margin-left:10px;">Discord</a>
+    </div>
+</div>
+
+<div class="container" style="max-width: 1300px; margin: auto; padding: 0 20px;">
+    <!-- ПРАВИЛА -->
+    <div id="rules" data-aos="fade-right">
+        <div class="section-title"><i class="fas fa-gavel"></i> Система штрафов</div>
+        <div class="glass-card">
+            <div class="rule-item"><span>📛 Оскорбления / провокации</span><span>💰 50.000$</span></div>
+            <div class="rule-item"><span>👑 Неуважение к старшим</span><span>💰 100.000$ | Понижение</span></div>
+            <div class="rule-item"><span>🔫 Самовольная перестрелка</span><span>💰 100.000$</span></div>
+            <div class="rule-item"><span>🏚 Кража со склада</span><span>🚫 Кик + возврат</span></div>
+            <div class="rule-item"><span>🤝 Конфликт с союзниками</span><span>💰 100.000$</span></div>
+        </div>
+    </div>
+
+    <!-- РАЗДАЧИ -->
+    <div id="giveaway" data-aos="fade-up" style="margin-top: 50px;">
+        <div class="section-title"><i class="fas fa-gift"></i> Активные раздачи</div>
+        <div class="glass-card">
+            <p><i class="fas fa-hourglass-half"></i> <strong>СКОРО</strong> — Мишины (Grotti, Pegassi) и GTA рубли до 1.000.000₽.<br>Админ запустит раздачу в ближайшее время.</p>
+        </div>
+    </div>
+
+    <!-- ОБНОВЛЕНИЯ -->
+    <div id="updates" data-aos="fade-left" style="margin-top: 50px;">
+        <div class="section-title"><i class="fas fa-sync-alt"></i> Обновления правил</div>
+        <div class="glass-card">
+            <ul id="updatesList">
+                <li><i class="fas fa-plus-circle"></i> [15.06.2026] Конфликт с союзниками — штраф 100.000$</li>
+                <li><i class="fas fa-edit"></i> [10.06.2026] Ужесточён штраф за дискредитацию.</li>
+            </ul>
+        </div>
+    </div>
+
+    <!-- АНКЕТА -->
+    <div id="anketa" data-aos="fade-up" style="margin-top: 50px;">
+        <div class="section-title"><i class="fas fa-clipboard-list"></i> Заявка в семью</div>
+        <div class="glass-card">
+            <form id="appForm">
+                <input type="text" id="appNick" placeholder="Никнейм GTA" required>
+                <input type="number" id="appAge" placeholder="Реальный возраст">
+                <textarea id="appBio" rows="3" placeholder="IC биография"></textarea>
+                <button type="submit" class="btn-gold">Отправить заявку</button>
+            </form>
+            <div id="appStatus" style="margin-top:10px;"></div>
+        </div>
+    </div>
+
+    <!-- DISCORD -->
+    <div id="discord" data-aos="flip-up" style="margin: 50px 0;">
+        <div class="glass-card" style="text-align:center; background:#5865F2;">
+            <i class="fab fa-discord" style="font-size: 50px;"></i>
+            <h3>Наш Discord сервер</h3>
+            <a href="https://discord.gg/6Zw7EX4rqA" target="_blank" class="btn-gold" style="background:white; color:#5865F2;">Присоединиться →</a>
+        </div>
+    </div>
+</div>
+
+<footer>
+    <p>© 2026 Fernandez Family | GTA 5 RP | Вход с 2FA | Данные защищены</p>
+</footer>
+
+<script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
+<script>
+    AOS.init({ duration: 800, once: true });
+    
+    // ========== НАСТРОЙКА FIREBASE (ВСТАВИТЬ СВОИ КЛЮЧИ) ==========
+    const firebaseConfig = {
+        apiKey: "ВАШ_API_KEY",
+        authDomain: "ВАШ_PROJECT_ID.firebaseapp.com",
+        databaseURL: "https://ВАШ_PROJECT_ID-default-rtdb.firebaseio.com",
+        projectId: "ВАШ_PROJECT_ID",
+        appId: "ВАШ_APP_ID"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const auth = firebase.auth();
+    const db = firebase.database();
+    
+    let currentUser = null;
+    let twofaPending = false;
+    let pendingUserCredential = null;
+    
+    // Генерация случайного 6-значного кода
+    function generate2FACode() { return Math.floor(100000 + Math.random() * 900000).toString(); }
+    
+    // Отправка кода на почту (имитация — реально нужно использовать облачную функцию)
+    function send2FACodeEmail(email, code) {
+        // В реальном проекте здесь вызов Firebase Cloud Function.
+        // Для демонстрации просто показываем код в консоли и на экране.
+        alert(`[ДЕМО] Код 2FA: ${code} (в реальности отправлен на ${email})`);
+        sessionStorage.setItem('2fa_code', code);
+        sessionStorage.setItem('2fa_email', email);
+    }
+    
+    function showAuthForm(type) {
+        document.getElementById('loginForm').style.display = type === 'login' ? 'block' : 'none';
+        document.getElementById('registerForm').style.display = type === 'register' ? 'block' : 'none';
+    }
+    
+    async function register() {
+        const name = document.getElementById('regName').value.trim();
+        const email = document.getElementById('regEmail').value;
+        const pass = document.getElementById('regPassword').value;
+        if (!name || !email || pass.length < 6) {
+            document.getElementById('authMessage').innerHTML = '<span style="color:#ff8888;">Заполните все поля (пароль ≥6)</span>';
+            return;
+        }
+        try {
+            const cred = await auth.createUserWithEmailAndPassword(email, pass);
+            await db.ref(`users/${cred.user.uid}`).set({ name, email, balance: 0, cars: 0, role: 'user' });
+            document.getElementById('authMessage').innerHTML = '<span style="color:#4caf50;">Регистрация успешна! Теперь войдите.</span>';
+            showAuthForm('login');
+        } catch(e) { document.getElementById('authMessage').innerHTML = `<span style="color:#ff8888;">Ошибка: ${e.message}</span>`; }
+    }
+    
+    async function login() {
+        const email = document.getElementById('loginEmail').value;
+        const pass = document.getElementById('loginPassword').value;
+        try {
+            const cred = await auth.signInWithEmailAndPassword(email, pass);
+            const code = generate2FACode();
+            send2FACodeEmail(email, code);
+            pendingUserCredential = cred;
+            twofaPending = true;
+            document.getElementById('twofaModal').style.display = 'flex';
+            document.getElementById('authModal').style.display = 'none';
+        } catch(e) { document.getElementById('authMessage').innerHTML = `<span style="color:#ff8888;">${e.message}</span>`; }
+    }
+    
+    async function verify2FA() {
+        const entered = document.getElementById('twofaCode').value;
+        const savedCode = sessionStorage.getItem('2fa_code');
+        if (entered === savedCode && pendingUserCredential) {
+            currentUser = pendingUserCredential.user;
+            twofaPending = false;
+            document.getElementById('twofaModal').style.display = 'none';
+            document.getElementById('authModal').style.display = 'none';
+            document.getElementById('cabinetPanel').style.display = 'block';
+            document.getElementById('welcomeBanner').style.display = 'block';
+            const snap = await db.ref(`users/${currentUser.uid}`).once('value');
+            const userData = snap.val() || { name: currentUser.email, balance: 0, cars: 0 };
+            document.getElementById('welcomeName').innerText = userData.name;
+            document.getElementById('userNameDisplay').innerHTML = `${userData.name} <i class="fas fa-check-circle" style="color:#4caf50;"></i>`;
+            document.getElementById('userBalance').innerText = userData.balance || 0;
+            document.getElementById('userCars').innerText = userData.cars || 0;
+        } else {
+            document.getElementById('twofaMessage').innerHTML = '<span style="color:#ff8888;">Неверный код 2FA</span>';
+        }
+    }
+    
+    function logout() {
+        auth.signOut();
+        currentUser = null;
+        document.getElementById('cabinetPanel').style.display = 'none';
+        document.getElementById('welcomeBanner').style.display = 'none';
+        document.getElementById('authModal').style.display = 'flex';
+        sessionStorage.removeItem('2fa_code');
+    }
+    
+    auth.onAuthStateChanged(async (user) => {
+        if (!user && !twofaPending) { document.getElementById('authModal').style.display = 'flex'; }
+    });
+    
+    // Отправка анкеты
+    document.getElementById('appForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!currentUser) { alert('Войдите в аккаунт для подачи заявки'); return; }
+        const nick = document.getElementById('appNick').value;
+        const age = document.getElementById('appAge').value;
+        const bio = document.getElementById('appBio').value;
+        await db.ref(`applications/${currentUser.uid}`).push({ nick, age, bio, timestamp: Date.now() });
+        document.getElementById('appStatus').innerHTML = '<span style="color:#4caf50;">✅ Заявка отправлена администратору.</span>';
+        document.getElementById('appForm').reset();
+    });
+    
+    // Для удобства показываем что нужно вставить ключи
+    if (firebaseConfig.apiKey === "ВАШ_API_KEY") {
+        document.body.innerHTML = `<div style="color:white; background:#f00; padding:20px; text-align:center;">⚠️ НАСТРОЙКА FIREBASE: замените firebaseConfig на свои ключи из консоли Firebase. Следуйте инструкции в конце сообщения.</div>` + document.body.innerHTML;
+    }
+</script>
+
+<!-- АДМИН-ПАНЕЛЬ (отдельная страница admin.html) создаётся в той же папке с кодом ниже -->
+</body>
+</html>
